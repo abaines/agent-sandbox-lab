@@ -1,0 +1,19 @@
+{
+  "network": {
+    "allowedDomains": [
+      "api.anthropic.com",
+      "platform.claude.com",
+      "github.com",
+      "api.github.com",
+      "pypi.org",
+      "files.pythonhosted.org"
+    ],
+    "deniedDomains": []
+  },
+  "filesystem": {
+    "denyRead": ["/mnt", "~"],
+    "allowRead": ["."],
+    "allowWrite": ["."],
+    "denyWrite": []
+  }
+}

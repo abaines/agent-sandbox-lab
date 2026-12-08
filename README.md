@@ -24,3 +24,16 @@ Then install the pinned `srt`, with install scripts off:
 ```
 npm ci --ignore-scripts
 ```
+
+## Sandbox settings
+
+[srt-settings.json](srt-settings.json) holds no names or paths of any one person or machine:
+
+- **Reads:** all of `/mnt` (on WSL, every Windows drive) and all of the home folder are hidden,
+  except the folder the agent works in.
+- **Writes:** only the folder the agent works in.
+  `srt` itself also blocks writes to git hooks and config, `.vscode/`, shell startup files
+  and other paths that run code outside the sandbox later
+  (its [mandatory deny paths](https://github.com/anthropic-experimental/sandbox-runtime#mandatory-deny-paths-auto-protected-files)).
+- **Network:** only the hosts the agent needs: Claude, GitHub and the Python package index.
+  Everything else is refused at `srt`'s proxy.
