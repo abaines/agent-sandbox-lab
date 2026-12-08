@@ -1,0 +1,3 @@
+# LF everywhere, even in Windows clones:
+# the scripts here run on Linux, where a CRLF breaks them.
+* text=auto eol=lf
