@@ -1,0 +1,8 @@
+{
+  "name": "agent-sandbox-lab",
+  "private": true,
+  "description": "Runs coding agents inside Anthropic's sandbox runtime (srt), with settings kept outside the repos they work on.",
+  "dependencies": {
+    "@anthropic-ai/sandbox-runtime": "0.0.83"
+  }
+}
