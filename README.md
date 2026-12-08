@@ -29,7 +29,8 @@ npm ci --ignore-scripts
 
 [srt-settings.json](srt-settings.json) holds no names or paths of any one person or machine:
 
-- **Reads:** all of `/mnt` (on WSL, every Windows drive) and all of the home folder are hidden,
+- **Reads:** all of `/mnt` (on WSL, every Windows drive), the home folder,
+  the shared temp folders and the login session's runtime folder (`/run/user`) are hidden,
   except the folder the agent works in.
 - **Writes:** only the folder the agent works in.
   `srt` itself also blocks writes to git hooks and config, `.vscode/`, shell startup files

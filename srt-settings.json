@@ -11,7 +11,7 @@
     "deniedDomains": []
   },
   "filesystem": {
-    "denyRead": ["/mnt", "~"],
+    "denyRead": ["/mnt", "~", "/tmp", "/var/tmp", "/run/user"],
     "allowRead": ["."],
     "allowWrite": ["."],
     "denyWrite": []
