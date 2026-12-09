@@ -25,6 +25,30 @@ Then install the pinned `srt` and Claude Code (its Linux x64 build), with instal
 npm ci --ignore-scripts
 ```
 
+## Usage
+
+Start Claude Code from the folder it should work in:
+that folder is the only one it can write to.
+
+```
+cd ~/agent-work/some-repo
+/path/to/agent-sandbox-lab/run-claude.sh
+```
+
+The first run asks you to log in.
+That login and Claude Code's settings stay in a folder of their own,
+apart from any Claude Code you run outside the sandbox;
+[run-claude.sh](run-claude.sh) says where.
+
+To run any other command in the same sandbox, use [run-in-sandbox.sh](run-in-sandbox.sh):
+
+```
+/path/to/agent-sandbox-lab/run-in-sandbox.sh -c 'git status'
+```
+
+Each run starts from a clean environment, so tokens set in your shell don't come in.
+The options at the top of the script grant one run extra reads, writes or variables.
+
 ## Sandbox settings
 
 [srt-settings.json](srt-settings.json) holds no names or paths of any one person or machine:
