@@ -3,6 +3,8 @@
 # Claude keeps its login and settings in a folder of its own, outside every repo
 # and apart from any Claude Code you run outside the sandbox:
 #   $AGENT_SANDBOX_CLAUDE_HOME, or by default ~/.local/share/agent-sandbox-lab/claude
+# Every run installs agent.md there as Claude's user-level CLAUDE.md,
+# so Claude knows what the sandbox changes (replacing any edits to it).
 # If a GitHub App is configured, Claude also gets a GitHub token for as long as it runs
 # (run-in-sandbox.sh --github-app):
 #   $AGENT_SANDBOX_GITHUB_APP, or by default ~/.config/agent-sandbox-lab/github-app.env
@@ -21,6 +23,7 @@ if [ ! -x "$claude_dir/claude" ]; then
 fi
 mkdir -p "$claude_home"
 chmod 700 "$claude_home"
+install -m 644 "$here/agent.md" "$claude_home/CLAUDE.md"
 
 github_options=()
 if [ -f "$github_app" ]; then
