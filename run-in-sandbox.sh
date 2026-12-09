@@ -14,12 +14,15 @@
 #   since the shared temp folders are hidden from the sandbox;
 # - srt's own helper programs stay readable;
 # - the command starts from a clean environment: only the variables passed below and with --env,
-#   so a token set in the caller's shell doesn't come in.
+#   so a token set in the caller's shell doesn't come in;
+# - git ignores the /dev/null covers srt puts on protected paths (sandbox-git-excludes),
+#   so `git add -A` works.
 set -euo pipefail
 
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 srt="$here/node_modules/.bin/srt"
 helpers="$here/node_modules/@anthropic-ai/sandbox-runtime/vendor"
+git_excludes="$here/sandbox-git-excludes"
 
 usage() {
     echo "usage: run-in-sandbox.sh [--allow-read <path>] [--allow-write <path>] [--env NAME=value] [--] <command> [arguments...] | -c '<shell command>'" >&2
@@ -70,6 +73,7 @@ mkdir "$run_dir/srt" "$run_dir/tmp"
 # a read-only folder would cover a writable one nested in it.
 node "$here/effective-settings.mjs" "$here/srt-settings.json" \
     --read "$helpers" \
+    --read "$git_excludes" \
     --read "$run_dir/srt" \
     --write "$run_dir/tmp" \
     "${extra_paths[@]}" > "$settings"
@@ -85,6 +89,9 @@ env -i \
     SHELL=/bin/bash \
     TMPDIR="$run_dir/srt" \
     CLAUDE_CODE_TMPDIR="$run_dir/tmp" \
+    GIT_CONFIG_COUNT=1 \
+    GIT_CONFIG_KEY_0=core.excludesFile \
+    GIT_CONFIG_VALUE_0="$git_excludes" \
     "${extra_env[@]}" \
     "$srt" --settings "$settings" "$@" || status=$?
 exit "$status"

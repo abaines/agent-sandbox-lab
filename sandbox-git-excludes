@@ -1,0 +1,19 @@
+# Git's excludes file inside the sandbox (run-in-sandbox.sh sets core.excludesFile to it).
+# srt covers each of its protected paths that doesn't exist yet with /dev/null,
+# and git refuses those covers, so without this `git add -A` fails.
+# The names are srt's (DANGEROUS_FILES and getDangerousDirectories() in its sandbox-utils.js);
+# keep them in step when srt is upgraded.
+# Excluding them hides nothing the sandbox could have written: they're all protected from writes.
+.gitconfig
+.gitmodules
+.bashrc
+.bash_profile
+.zshrc
+.zprofile
+.profile
+.ripgreprc
+.mcp.json
+.vscode
+.idea
+.claude/commands
+.claude/agents
