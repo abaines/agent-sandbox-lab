@@ -10,7 +10,8 @@ so an agent can't loosen its own sandbox.
 Linux, or WSL2 on Windows, with:
 
 - Node.js at the version `srt` requires
-  (the `engines` field in its [package.json](https://github.com/anthropic-experimental/sandbox-runtime/blob/main/package.json)).
+  (the `engines` field in its
+  [package.json](https://github.com/anthropic-experimental/sandbox-runtime/blob/main/package.json)).
   Ubuntu's own `nodejs` package may be too old;
   [NodeSource's apt repository](https://github.com/nodesource/distributions)
   is one signed source of newer releases.
@@ -94,6 +95,7 @@ and each token expires after an hour.
 - **Writes:** only the folder the agent works in.
   `srt` itself also blocks writes to git hooks and config, `.vscode/`, shell startup files
   and other paths that run code outside the sandbox later
-  (its [mandatory deny paths](https://github.com/anthropic-experimental/sandbox-runtime#mandatory-deny-paths-auto-protected-files)).
+  (its [mandatory deny paths](
+  https://github.com/anthropic-experimental/sandbox-runtime#mandatory-deny-paths-auto-protected-files)).
 - **Network:** only the hosts the agent needs: Claude, GitHub and the Python package index.
   Everything else is refused at `srt`'s proxy.
