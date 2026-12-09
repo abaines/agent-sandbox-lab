@@ -21,7 +21,9 @@
 #   so `git add -A` works;
 # - git gets its github.com credentials from git-credential-github-token,
 #   and `gh` is sandbox-gh, which sets GH_TOKEN before running the real gh;
-#   both use a token only in a run with --github-app.
+#   both use a token only in a run with --github-app;
+# - a bare `git push` pushes the current branch to one of the same name,
+#   since `git push -u` can't record an upstream in the read-only .git/config.
 #
 # --github-app takes a shell file that sets GITHUB_APP_CLIENT_ID, GITHUB_APP_INSTALLATION_ID
 # and GITHUB_APP_KEY (the path of the App's private key, which stays outside the sandbox).
@@ -177,11 +179,13 @@ env -i \
     SHELL=/bin/bash \
     TMPDIR="$run_dir/srt" \
     CLAUDE_CODE_TMPDIR="$run_dir/tmp" \
-    GIT_CONFIG_COUNT=2 \
+    GIT_CONFIG_COUNT=3 \
     GIT_CONFIG_KEY_0=core.excludesFile \
     GIT_CONFIG_VALUE_0="$git_excludes" \
     GIT_CONFIG_KEY_1=credential.helper \
     GIT_CONFIG_VALUE_1="!sh '$git_credentials'" \
+    GIT_CONFIG_KEY_2=push.default \
+    GIT_CONFIG_VALUE_2=current \
     "${extra_env[@]}" \
     "$srt" --settings "$settings" "$@" || status=$?
 exit "$status"
