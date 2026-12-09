@@ -20,7 +20,8 @@
 # - git ignores the /dev/null covers srt puts on protected paths (sandbox-git-excludes),
 #   so `git add -A` works;
 # - git gets its github.com credentials from git-credential-github-token,
-#   which answers only in a run with --github-app.
+#   and `gh` is sandbox-gh, which sets GH_TOKEN before running the real gh;
+#   both use a token only in a run with --github-app.
 #
 # --github-app takes a shell file that sets GITHUB_APP_CLIENT_ID, GITHUB_APP_INSTALLATION_ID
 # and GITHUB_APP_KEY (the path of the App's private key, which stays outside the sandbox).
@@ -35,6 +36,7 @@ srt="$here/node_modules/.bin/srt"
 helpers="$here/node_modules/@anthropic-ai/sandbox-runtime/vendor"
 git_excludes="$here/sandbox-git-excludes"
 git_credentials="$here/git-credential-github-token"
+gh_wrapper="$here/sandbox-gh"
 refresh_seconds=${AGENT_SANDBOX_GITHUB_TOKEN_REFRESH:-1800}
 
 usage() {
@@ -93,7 +95,9 @@ cleanup() {
     rm -rf "$run_dir" "$settings"
 }
 trap cleanup EXIT
-mkdir "$run_dir/srt" "$run_dir/tmp"
+mkdir "$run_dir/srt" "$run_dir/tmp" "$run_dir/bin"
+# Installed rather than run from the repo, which may not have kept its executable bit.
+install -m 755 "$gh_wrapper" "$run_dir/bin/gh"
 
 if [ -n "$github_app" ]; then
     # shellcheck source=/dev/null
@@ -158,6 +162,7 @@ node "$here/effective-settings.mjs" "$here/srt-settings.json" \
     --read "$git_excludes" \
     --read "$git_credentials" \
     --read "$run_dir/srt" \
+    --read "$run_dir/bin" \
     --write "$run_dir/tmp" \
     "${extra_paths[@]}" > "$settings"
 
@@ -166,7 +171,7 @@ env -i \
     HOME="$HOME" \
     USER="${USER:-}" \
     LOGNAME="${LOGNAME:-}" \
-    PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+    PATH="$run_dir/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
     LANG="${LANG:-C.UTF-8}" \
     TERM="${TERM:-dumb}" \
     SHELL=/bin/bash \
