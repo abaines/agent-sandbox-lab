@@ -49,6 +49,43 @@ To run any other command in the same sandbox, use [run-in-sandbox.sh](run-in-san
 Each run starts from a clean environment, so tokens set in your shell don't come in.
 The options at the top of the script grant one run extra reads, writes or variables.
 
+## GitHub access
+
+For the agent to push branches and open pull requests, give it a GitHub App's token,
+not a person's or a machine account's:
+the App reaches only the repos it's installed on, with only the permissions it was given,
+and each token expires after an hour.
+
+1. Register a GitHub App (Settings → Developer settings → GitHub Apps → New GitHub App)
+   with its webhook off, repository permissions Contents and Pull requests (both read and write) and nothing else,
+   installable only on your account.
+2. Generate its private key, and keep it on the host, outside every repo, readable only by you (`chmod 600`).
+3. Install the App on the repos the agent works on, and only those.
+4. Put the App's details in `~/.config/agent-sandbox-lab/github-app.env`:
+
+   ```
+   GITHUB_APP_CLIENT_ID=<the App's client ID>
+   GITHUB_APP_INSTALLATION_ID=<the number at the end of the installation's settings URL>
+   GITHUB_APP_KEY=$HOME/.config/agent-sandbox-lab/<the private key>.pem
+   ```
+
+5. For pull requests, install `gh` on the host (on Ubuntu, `sudo apt install gh`).
+
+`run-claude.sh` then gives every run a token, which git and `gh` in the sandbox use on their own;
+[run-in-sandbox.sh](run-in-sandbox.sh) (`--github-app`) says how it's refreshed and revoked.
+
+For the agent's commits to show as the App's bot,
+set the identity in each clone it works in, from the host, not inside the sandbox.
+It goes in the clone's `.git/config`, which the sandbox can't write:
+
+```
+cd ~/agent-work/some-repo
+git config user.name '<app-slug>[bot]'
+git config user.email '<bot user ID>+<app-slug>[bot]@users.noreply.github.com'
+```
+
+The bot user ID is the `id` at `https://api.github.com/users/<app-slug>%5Bbot%5D`.
+
 ## Sandbox settings
 
 [srt-settings.json](srt-settings.json) holds no names or paths of any one person or machine:
