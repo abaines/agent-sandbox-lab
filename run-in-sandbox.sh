@@ -8,6 +8,8 @@
 #   --allow-read <path>   make a path readable, even where the settings hide its parent
 #   --allow-write <path>  make a path writable (and readable)
 #   --env NAME=value      add a variable to the command's clean environment
+# And once:
+#   --github-app <file>   give the command a GitHub App's token for as long as it runs (below)
 #
 # On top of srt-settings.json, for every run:
 # - a private run folder holds srt's network bridge sockets (srt/) and the command's temp folder (tmp/),
@@ -16,21 +18,33 @@
 # - the command starts from a clean environment: only the variables passed below and with --env,
 #   so a token set in the caller's shell doesn't come in;
 # - git ignores the /dev/null covers srt puts on protected paths (sandbox-git-excludes),
-#   so `git add -A` works.
+#   so `git add -A` works;
+# - git gets its github.com credentials from git-credential-github-token,
+#   which answers only in a run with --github-app.
+#
+# --github-app takes a shell file that sets GITHUB_APP_CLIENT_ID, GITHUB_APP_INSTALLATION_ID
+# and GITHUB_APP_KEY (the path of the App's private key, which stays outside the sandbox).
+# A loop on the host mints a fresh token every $AGENT_SANDBOX_GITHUB_TOKEN_REFRESH seconds
+# (default 1800; GitHub expires each one after an hour) into a file in the run folder,
+# which the sandbox can read but not write; the command finds it in $AGENT_SANDBOX_GITHUB_TOKEN_FILE.
+# When the command ends, every token the run minted is revoked.
 set -euo pipefail
 
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 srt="$here/node_modules/.bin/srt"
 helpers="$here/node_modules/@anthropic-ai/sandbox-runtime/vendor"
 git_excludes="$here/sandbox-git-excludes"
+git_credentials="$here/git-credential-github-token"
+refresh_seconds=${AGENT_SANDBOX_GITHUB_TOKEN_REFRESH:-1800}
 
 usage() {
-    echo "usage: run-in-sandbox.sh [--allow-read <path>] [--allow-write <path>] [--env NAME=value] [--] <command> [arguments...] | -c '<shell command>'" >&2
+    echo "usage: run-in-sandbox.sh [--allow-read <path>] [--allow-write <path>] [--env NAME=value] [--github-app <file>] [--] <command> [arguments...] | -c '<shell command>'" >&2
     exit 2
 }
 
 extra_paths=()
 extra_env=()
+github_app=
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --allow-read)
@@ -46,6 +60,11 @@ while [ "$#" -gt 0 ]; do
         --env)
             [ "$#" -ge 2 ] && [[ "$2" == *=* ]] || usage
             extra_env+=("$2")
+            shift 2
+            ;;
+        --github-app)
+            [ "$#" -ge 2 ] && [ -z "$github_app" ] || usage
+            github_app=$2
             shift 2
             ;;
         --)
@@ -66,14 +85,78 @@ fi
 
 run_dir=$(mktemp -d "${TMPDIR:-/tmp}/agent-sandbox-run.XXXXXX")
 settings=$(mktemp "${TMPDIR:-/tmp}/agent-sandbox-settings.XXXXXX")
-trap 'rm -rf "$run_dir" "$settings"' EXIT
+refresher=
+cleanup() {
+    if declare -F stop_github_tokens > /dev/null; then
+        stop_github_tokens
+    fi
+    rm -rf "$run_dir" "$settings"
+}
+trap cleanup EXIT
 mkdir "$run_dir/srt" "$run_dir/tmp"
+
+if [ -n "$github_app" ]; then
+    # shellcheck source=/dev/null
+    . "$github_app"
+    # (No apostrophes in these messages: bash would read one as a quote.)
+    : "${GITHUB_APP_CLIENT_ID:?run-in-sandbox: $github_app must set GITHUB_APP_CLIENT_ID}"
+    : "${GITHUB_APP_INSTALLATION_ID:?run-in-sandbox: $github_app must set GITHUB_APP_INSTALLATION_ID}"
+    : "${GITHUB_APP_KEY:?run-in-sandbox: $github_app must set GITHUB_APP_KEY}"
+
+    # The sandbox reads the current token in github/;
+    # the list of every token minted, for revoking them, stays where only the host can read it.
+    mkdir "$run_dir/github"
+    token_file="$run_dir/github/token"
+    minted="$run_dir/github-minted"
+    : > "$minted"
+
+    # Writes the new token beside the old one, then renames it over it,
+    # so a reader in the sandbox never sees half a token.
+    mint_github_token() {
+        node "$here/github-app-token.mjs" \
+            "$GITHUB_APP_CLIENT_ID" "$GITHUB_APP_INSTALLATION_ID" "$GITHUB_APP_KEY" > "$token_file.new" &&
+            { cat "$token_file.new"; echo; } >> "$minted" &&
+            mv -f "$token_file.new" "$token_file"
+    }
+
+    # A token goes to curl on stdin, not in its arguments, where other processes could see it.
+    stop_github_tokens() {
+        local token
+        if [ -n "$refresher" ]; then
+            kill "$refresher" 2> /dev/null || true
+            wait "$refresher" 2> /dev/null || true
+        fi
+        while IFS= read -r token; do
+            [ -n "$token" ] || continue
+            printf 'Authorization: Bearer %s\n' "$token" |
+                curl -sS -o /dev/null -X DELETE -H @- -H "Accept: application/vnd.github+json" \
+                    https://api.github.com/installation/token || true
+        done < "$minted"
+    }
+
+    mint_github_token
+    (
+        sleeper=
+        trap 'kill "$sleeper" 2> /dev/null; exit 0' TERM
+        while :; do
+            sleep "$refresh_seconds" &
+            sleeper=$!
+            wait "$sleeper"
+            mint_github_token ||
+                echo "run-in-sandbox: couldn't refresh the GitHub token; the current one expires within the hour" >&2
+        done
+    ) &
+    refresher=$!
+    extra_paths+=(--read "$run_dir/github")
+    extra_env+=(AGENT_SANDBOX_GITHUB_TOKEN_FILE="$token_file")
+fi
 
 # The run's temp folder is a sibling of srt's, not inside it:
 # a read-only folder would cover a writable one nested in it.
 node "$here/effective-settings.mjs" "$here/srt-settings.json" \
     --read "$helpers" \
     --read "$git_excludes" \
+    --read "$git_credentials" \
     --read "$run_dir/srt" \
     --write "$run_dir/tmp" \
     "${extra_paths[@]}" > "$settings"
@@ -89,9 +172,11 @@ env -i \
     SHELL=/bin/bash \
     TMPDIR="$run_dir/srt" \
     CLAUDE_CODE_TMPDIR="$run_dir/tmp" \
-    GIT_CONFIG_COUNT=1 \
+    GIT_CONFIG_COUNT=2 \
     GIT_CONFIG_KEY_0=core.excludesFile \
     GIT_CONFIG_VALUE_0="$git_excludes" \
+    GIT_CONFIG_KEY_1=credential.helper \
+    GIT_CONFIG_VALUE_1="!sh '$git_credentials'" \
     "${extra_env[@]}" \
     "$srt" --settings "$settings" "$@" || status=$?
 exit "$status"
