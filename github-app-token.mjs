@@ -12,7 +12,8 @@ if (!issuer || !installationId || !keyPath) {
 }
 
 // The App proves who it is with a JWT signed by its private key.
-// GitHub accepts one that lives at most 10 minutes; it starts a minute early to allow for clock drift.
+// GitHub accepts one that lives at most 10 minutes;
+// it starts a minute early to allow for clock drift.
 const base64url = (text) => Buffer.from(text).toString("base64url");
 const now = Math.floor(Date.now() / 1000);
 const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));

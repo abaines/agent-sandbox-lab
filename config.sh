@@ -1,6 +1,7 @@
 # Reads agent-sandbox-lab's config file, for run-in-sandbox.sh and run-claude.sh to source:
 #   $AGENT_SANDBOX_CONFIG, or by default ~/.config/agent-sandbox-lab/config.env
-# It holds the settings that stay the same from run to run, as AGENT_SANDBOX_NAME=value lines.
+# It holds the settings that stay the same from run to run,
+# as AGENT_SANDBOX_<SETTING>=value lines.
 # The file is read as data, never run: blank lines and # comments are skipped,
 # a value may be wrapped in '...' or "...", and a leading ~/ or $HOME/ is expanded.
 # A variable already set in the environment wins over the file, so one run can override a setting.
@@ -17,7 +18,7 @@ load_agent_sandbox_config() {
             continue
         fi
         if [[ ! "$line" =~ ^(AGENT_SANDBOX_[A-Z0-9_]+)=(.*)$ ]]; then
-            echo "agent-sandbox-lab: line $number of $file isn't AGENT_SANDBOX_NAME=value" >&2
+            echo "agent-sandbox-lab: line $number of $file isn't AGENT_SANDBOX_<SETTING>=value" >&2
             return 1
         fi
         key=${BASH_REMATCH[1]}

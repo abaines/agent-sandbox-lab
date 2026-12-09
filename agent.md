@@ -8,11 +8,12 @@ If a limit below blocks a task, stop and say which one, instead of looking for a
 
 - You can write only in the folder you were started in.
   The rest of the home folder and the shared temp folders are hidden.
-- Git hooks, `.git/config`, `.vscode/`, `.idea/`, `.claude/commands/`, `.claude/agents/`, `.mcp.json`
+- Git hooks, `.git/config`, `.vscode/`, `.idea/`,
+  `.claude/commands/`, `.claude/agents/`, `.mcp.json`
   and shell startup files such as `.bashrc` can't be written.
   If a task needs one changed, say so in your summary or pull request.
-- Where one of those names doesn't exist yet in the working folder, the sandbox covers it with a placeholder,
-  which disappears when the run ends.
+- Where one of those names doesn't exist yet in the working folder,
+  the sandbox covers it with a placeholder, which disappears when the run ends.
   Don't commit, delete or report them.
 
 ## Git and GitHub
@@ -26,7 +27,8 @@ If a limit below blocks a task, stop and say which one, instead of looking for a
   A bare `git push` pushes the current branch to a branch of the same name.
 - When the run has a GitHub token, git over HTTPS and `gh` use it on their own.
   It's replaced before it expires, so never copy it into a file, a variable or a command.
-- Follow the repo's own instructions (its `AGENTS.md` or `CLAUDE.md`) for branches and pull requests.
+- Follow the repo's own instructions (its `AGENTS.md` or `CLAUDE.md`)
+  for branches and pull requests.
 
 ## Network
 

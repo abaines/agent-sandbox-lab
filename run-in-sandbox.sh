@@ -11,7 +11,8 @@
 # And once:
 #   --github              give the command a GitHub App's token for as long as it runs (below)
 #
-# Settings that stay the same from run to run come from the config file (config.sh says how it's read).
+# Settings that stay the same from run to run come from the config file
+# (config.sh says how it's read).
 # This script uses:
 #   AGENT_SANDBOX_GITHUB_APP_CLIENT_ID, AGENT_SANDBOX_GITHUB_APP_INSTALLATION_ID,
 #   AGENT_SANDBOX_GITHUB_APP_KEY        the App for --github, and the path of its private key
@@ -20,7 +21,8 @@
 #                                       who git commits as inside the sandbox, if set
 #
 # On top of srt-settings.json, for every run:
-# - a private run folder holds srt's network bridge sockets (srt/) and the command's temp folder (tmp/),
+# - a private run folder holds srt's network bridge sockets (srt/)
+#   and the command's temp folder (tmp/),
 #   since the shared temp folders are hidden from the sandbox;
 # - srt's own helper programs stay readable;
 # - the command starts from a clean environment: only the variables passed below and with --env,
@@ -33,9 +35,11 @@
 # - a bare `git push` pushes the current branch to one of the same name,
 #   since `git push -u` can't record an upstream in the read-only .git/config.
 #
-# With --github, the App's private key stays outside the sandbox. A loop on the host mints a fresh token every $AGENT_SANDBOX_GITHUB_TOKEN_REFRESH seconds
-# (default 1800; GitHub expires each one after an hour) into a file in the run folder,
-# which the sandbox can read but not write; the command finds it in $AGENT_SANDBOX_GITHUB_TOKEN_FILE.
+# With --github, the App's private key stays outside the sandbox.
+# A loop on the host mints a fresh token every AGENT_SANDBOX_GITHUB_TOKEN_REFRESH seconds
+# (GitHub expires each one after an hour) into a file in the run folder,
+# which the sandbox can read but not write;
+# the command finds it in $AGENT_SANDBOX_GITHUB_TOKEN_FILE.
 # When the command ends, every token the run minted is revoked.
 set -euo pipefail
 
@@ -175,7 +179,8 @@ node "$here/effective-settings.mjs" "$here/srt-settings.json" \
     --write "$run_dir/tmp" \
     "${extra_paths[@]}" > "$settings"
 
-# git's settings for the run, passed as GIT_CONFIG_* variables, which srt continues the numbering of.
+# git's settings for the run, passed as GIT_CONFIG_* variables
+# (srt numbers its own after them).
 git_settings=(
     core.excludesFile "$git_excludes"
     credential.helper "!sh '$git_credentials'"

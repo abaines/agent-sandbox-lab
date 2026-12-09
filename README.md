@@ -12,7 +12,8 @@ Linux, or WSL2 on Windows, with:
 - Node.js at the version `srt` requires
   (the `engines` field in its [package.json](https://github.com/anthropic-experimental/sandbox-runtime/blob/main/package.json)).
   Ubuntu's own `nodejs` package may be too old;
-  [NodeSource's apt repository](https://github.com/nodesource/distributions) is one signed source of newer releases.
+  [NodeSource's apt repository](https://github.com/nodesource/distributions)
+  is one signed source of newer releases.
 - `bubblewrap`, `socat` and `ripgrep`, which `srt` uses on Linux. On Ubuntu:
 
   ```
@@ -50,7 +51,7 @@ Each run starts from a clean environment, so tokens set in your shell don't come
 The options at the top of the script grant one run extra reads, writes or variables.
 
 Settings that stay the same from run to run go in `~/.config/agent-sandbox-lab/config.env`,
-as `AGENT_SANDBOX_NAME=value` lines.
+as `AGENT_SANDBOX_<SETTING>=value` lines.
 [config.sh](config.sh) says how it's read, and each script's header lists the settings it uses.
 
 ## GitHub access
@@ -60,16 +61,18 @@ not a person's or a machine account's:
 the App reaches only the repos it's installed on, with only the permissions it was given,
 and each token expires after an hour.
 
-1. Register a GitHub App (Settings → Developer settings → GitHub Apps → New GitHub App)
-   with its webhook off, repository permissions Contents and Pull requests (both read and write) and nothing else,
-   installable only on your account.
-2. Generate its private key, and keep it on the host, outside every repo, readable only by you (`chmod 600`).
+1. Register a GitHub App (Settings → Developer settings → GitHub Apps → New GitHub App):
+   webhook off,
+   repository permissions Contents and Pull requests (both read and write) and nothing else,
+   and installable only on your account.
+2. Generate its private key, and keep it on the host, outside every repo,
+   readable only by you (`chmod 600`).
 3. Install the App on the repos the agent works on, and only those.
 4. Add the App's details, and its bot as who the agent commits as, to the config file:
 
    ```
    AGENT_SANDBOX_GITHUB_APP_CLIENT_ID=<the App's client ID>
-   AGENT_SANDBOX_GITHUB_APP_INSTALLATION_ID=<the number at the end of the installation's settings URL>
+   AGENT_SANDBOX_GITHUB_APP_INSTALLATION_ID=<the number at the end of the installation's URL>
    AGENT_SANDBOX_GITHUB_APP_KEY=~/.config/agent-sandbox-lab/<the private key>.pem
    AGENT_SANDBOX_GIT_USER_NAME=<app-slug>[bot]
    AGENT_SANDBOX_GIT_USER_EMAIL=<bot user ID>+<app-slug>[bot]@users.noreply.github.com
