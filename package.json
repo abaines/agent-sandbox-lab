@@ -2,7 +2,10 @@
   "name": "agent-sandbox-lab",
   "private": true,
   "description": "Runs coding agents inside Anthropic's sandbox runtime (srt), with settings kept outside the repos they work on.",
+  "os": ["linux"],
+  "cpu": ["x64"],
   "dependencies": {
+    "@anthropic-ai/claude-code-linux-x64": "2.1.332",
     "@anthropic-ai/sandbox-runtime": "0.0.83"
   }
 }

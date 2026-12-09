@@ -19,7 +19,7 @@ Linux, or WSL2 on Windows, with:
   sudo apt install bubblewrap socat ripgrep
   ```
 
-Then install the pinned `srt`, with install scripts off:
+Then install the pinned `srt` and Claude Code (its Linux x64 build), with install scripts off:
 
 ```
 npm ci --ignore-scripts
