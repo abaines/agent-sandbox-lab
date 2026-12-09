@@ -9,7 +9,15 @@
 #   --allow-write <path>  make a path writable (and readable)
 #   --env NAME=value      add a variable to the command's clean environment
 # And once:
-#   --github-app <file>   give the command a GitHub App's token for as long as it runs (below)
+#   --github              give the command a GitHub App's token for as long as it runs (below)
+#
+# Settings that stay the same from run to run come from the config file (config.sh says how it's read).
+# This script uses:
+#   AGENT_SANDBOX_GITHUB_APP_CLIENT_ID, AGENT_SANDBOX_GITHUB_APP_INSTALLATION_ID,
+#   AGENT_SANDBOX_GITHUB_APP_KEY        the App for --github, and the path of its private key
+#   AGENT_SANDBOX_GITHUB_TOKEN_REFRESH  seconds between tokens (default 1800)
+#   AGENT_SANDBOX_GIT_USER_NAME, AGENT_SANDBOX_GIT_USER_EMAIL
+#                                       who git commits as inside the sandbox, if set
 #
 # On top of srt-settings.json, for every run:
 # - a private run folder holds srt's network bridge sockets (srt/) and the command's temp folder (tmp/),
@@ -21,13 +29,11 @@
 #   so `git add -A` works;
 # - git gets its github.com credentials from git-credential-github-token,
 #   and `gh` is sandbox-gh, which sets GH_TOKEN before running the real gh;
-#   both use a token only in a run with --github-app;
+#   both use a token only in a run with --github;
 # - a bare `git push` pushes the current branch to one of the same name,
 #   since `git push -u` can't record an upstream in the read-only .git/config.
 #
-# --github-app takes a shell file that sets GITHUB_APP_CLIENT_ID, GITHUB_APP_INSTALLATION_ID
-# and GITHUB_APP_KEY (the path of the App's private key, which stays outside the sandbox).
-# A loop on the host mints a fresh token every $AGENT_SANDBOX_GITHUB_TOKEN_REFRESH seconds
+# With --github, the App's private key stays outside the sandbox. A loop on the host mints a fresh token every $AGENT_SANDBOX_GITHUB_TOKEN_REFRESH seconds
 # (default 1800; GitHub expires each one after an hour) into a file in the run folder,
 # which the sandbox can read but not write; the command finds it in $AGENT_SANDBOX_GITHUB_TOKEN_FILE.
 # When the command ends, every token the run minted is revoked.
@@ -39,16 +45,19 @@ helpers="$here/node_modules/@anthropic-ai/sandbox-runtime/vendor"
 git_excludes="$here/sandbox-git-excludes"
 git_credentials="$here/git-credential-github-token"
 gh_wrapper="$here/sandbox-gh"
+# shellcheck source=config.sh
+. "$here/config.sh"
+load_agent_sandbox_config
 refresh_seconds=${AGENT_SANDBOX_GITHUB_TOKEN_REFRESH:-1800}
 
 usage() {
-    echo "usage: run-in-sandbox.sh [--allow-read <path>] [--allow-write <path>] [--env NAME=value] [--github-app <file>] [--] <command> [arguments...] | -c '<shell command>'" >&2
+    echo "usage: run-in-sandbox.sh [--allow-read <path>] [--allow-write <path>] [--env NAME=value] [--github] [--] <command> [arguments...] | -c '<shell command>'" >&2
     exit 2
 }
 
 extra_paths=()
 extra_env=()
-github_app=
+github=
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --allow-read)
@@ -66,10 +75,9 @@ while [ "$#" -gt 0 ]; do
             extra_env+=("$2")
             shift 2
             ;;
-        --github-app)
-            [ "$#" -ge 2 ] && [ -z "$github_app" ] || usage
-            github_app=$2
-            shift 2
+        --github)
+            github=yes
+            shift
             ;;
         --)
             shift
@@ -101,13 +109,11 @@ mkdir "$run_dir/srt" "$run_dir/tmp" "$run_dir/bin"
 # Installed rather than run from the repo, which may not have kept its executable bit.
 install -m 755 "$gh_wrapper" "$run_dir/bin/gh"
 
-if [ -n "$github_app" ]; then
-    # shellcheck source=/dev/null
-    . "$github_app"
+if [ -n "$github" ]; then
     # (No apostrophes in these messages: bash would read one as a quote.)
-    : "${GITHUB_APP_CLIENT_ID:?run-in-sandbox: $github_app must set GITHUB_APP_CLIENT_ID}"
-    : "${GITHUB_APP_INSTALLATION_ID:?run-in-sandbox: $github_app must set GITHUB_APP_INSTALLATION_ID}"
-    : "${GITHUB_APP_KEY:?run-in-sandbox: $github_app must set GITHUB_APP_KEY}"
+    : "${AGENT_SANDBOX_GITHUB_APP_CLIENT_ID:?run-in-sandbox: --github needs AGENT_SANDBOX_GITHUB_APP_CLIENT_ID}"
+    : "${AGENT_SANDBOX_GITHUB_APP_INSTALLATION_ID:?run-in-sandbox: --github needs AGENT_SANDBOX_GITHUB_APP_INSTALLATION_ID}"
+    : "${AGENT_SANDBOX_GITHUB_APP_KEY:?run-in-sandbox: --github needs AGENT_SANDBOX_GITHUB_APP_KEY}"
 
     # The sandbox reads the current token in github/;
     # the list of every token minted, for revoking them, stays where only the host can read it.
@@ -120,7 +126,8 @@ if [ -n "$github_app" ]; then
     # so a reader in the sandbox never sees half a token.
     mint_github_token() {
         node "$here/github-app-token.mjs" \
-            "$GITHUB_APP_CLIENT_ID" "$GITHUB_APP_INSTALLATION_ID" "$GITHUB_APP_KEY" > "$token_file.new" &&
+            "$AGENT_SANDBOX_GITHUB_APP_CLIENT_ID" "$AGENT_SANDBOX_GITHUB_APP_INSTALLATION_ID" \
+            "$AGENT_SANDBOX_GITHUB_APP_KEY" > "$token_file.new" &&
             { cat "$token_file.new"; echo; } >> "$minted" &&
             mv -f "$token_file.new" "$token_file"
     }
@@ -168,6 +175,23 @@ node "$here/effective-settings.mjs" "$here/srt-settings.json" \
     --write "$run_dir/tmp" \
     "${extra_paths[@]}" > "$settings"
 
+# git's settings for the run, passed as GIT_CONFIG_* variables, which srt continues the numbering of.
+git_settings=(
+    core.excludesFile "$git_excludes"
+    credential.helper "!sh '$git_credentials'"
+    push.default current
+)
+if [ -n "${AGENT_SANDBOX_GIT_USER_NAME:-}" ]; then
+    git_settings+=(user.name "$AGENT_SANDBOX_GIT_USER_NAME")
+fi
+if [ -n "${AGENT_SANDBOX_GIT_USER_EMAIL:-}" ]; then
+    git_settings+=(user.email "$AGENT_SANDBOX_GIT_USER_EMAIL")
+fi
+git_env=(GIT_CONFIG_COUNT=$((${#git_settings[@]} / 2)))
+for ((i = 0; i < ${#git_settings[@]} / 2; i++)); do
+    git_env+=("GIT_CONFIG_KEY_$i=${git_settings[2 * i]}" "GIT_CONFIG_VALUE_$i=${git_settings[2 * i + 1]}")
+done
+
 status=0
 env -i \
     HOME="$HOME" \
@@ -179,13 +203,7 @@ env -i \
     SHELL=/bin/bash \
     TMPDIR="$run_dir/srt" \
     CLAUDE_CODE_TMPDIR="$run_dir/tmp" \
-    GIT_CONFIG_COUNT=3 \
-    GIT_CONFIG_KEY_0=core.excludesFile \
-    GIT_CONFIG_VALUE_0="$git_excludes" \
-    GIT_CONFIG_KEY_1=credential.helper \
-    GIT_CONFIG_VALUE_1="!sh '$git_credentials'" \
-    GIT_CONFIG_KEY_2=push.default \
-    GIT_CONFIG_VALUE_2=current \
+    "${git_env[@]}" \
     "${extra_env[@]}" \
     "$srt" --settings "$settings" "$@" || status=$?
 exit "$status"

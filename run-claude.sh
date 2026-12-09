@@ -2,20 +2,21 @@
 # Runs Claude Code inside the sandbox (run-in-sandbox.sh), from the current folder.
 # Claude keeps its login and settings in a folder of its own, outside every repo
 # and apart from any Claude Code you run outside the sandbox:
-#   $AGENT_SANDBOX_CLAUDE_HOME, or by default ~/.local/share/agent-sandbox-lab/claude
+#   AGENT_SANDBOX_CLAUDE_HOME in the config file (config.sh), or by default ~/.local/share/agent-sandbox-lab/claude
 # Every run installs agent.md there as Claude's user-level CLAUDE.md,
 # so Claude knows what the sandbox changes (replacing any edits to it).
-# If a GitHub App is configured, Claude also gets a GitHub token for as long as it runs
-# (run-in-sandbox.sh --github-app):
-#   $AGENT_SANDBOX_GITHUB_APP, or by default ~/.config/agent-sandbox-lab/github-app.env
+# If the config file sets up a GitHub App, Claude also gets a GitHub token for as long as it runs
+# (run-in-sandbox.sh --github).
 #
 # Usage: run-claude.sh [claude arguments...]
 set -euo pipefail
 
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+# shellcheck source=config.sh
+. "$here/config.sh"
+load_agent_sandbox_config
 claude_dir="$here/node_modules/@anthropic-ai/claude-code-linux-x64"
 claude_home=${AGENT_SANDBOX_CLAUDE_HOME:-$HOME/.local/share/agent-sandbox-lab/claude}
-github_app=${AGENT_SANDBOX_GITHUB_APP:-$HOME/.config/agent-sandbox-lab/github-app.env}
 
 if [ ! -x "$claude_dir/claude" ]; then
     echo "run-claude: Claude Code isn't installed; run 'npm ci --ignore-scripts' in $here" >&2
@@ -26,8 +27,8 @@ chmod 700 "$claude_home"
 install -m 644 "$here/agent.md" "$claude_home/CLAUDE.md"
 
 github_options=()
-if [ -f "$github_app" ]; then
-    github_options=(--github-app "$github_app")
+if [ -n "${AGENT_SANDBOX_GITHUB_APP_CLIENT_ID:-}" ]; then
+    github_options=(--github)
 fi
 
 # Claude's arguments go to srt as one quoted shell command,

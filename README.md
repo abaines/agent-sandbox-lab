@@ -49,6 +49,10 @@ To run any other command in the same sandbox, use [run-in-sandbox.sh](run-in-san
 Each run starts from a clean environment, so tokens set in your shell don't come in.
 The options at the top of the script grant one run extra reads, writes or variables.
 
+Settings that stay the same from run to run go in `~/.config/agent-sandbox-lab/config.env`,
+as `AGENT_SANDBOX_NAME=value` lines.
+[config.sh](config.sh) says how it's read, and each script's header lists the settings it uses.
+
 ## GitHub access
 
 For the agent to push branches and open pull requests, give it a GitHub App's token,
@@ -61,30 +65,21 @@ and each token expires after an hour.
    installable only on your account.
 2. Generate its private key, and keep it on the host, outside every repo, readable only by you (`chmod 600`).
 3. Install the App on the repos the agent works on, and only those.
-4. Put the App's details in `~/.config/agent-sandbox-lab/github-app.env`:
+4. Add the App's details, and its bot as who the agent commits as, to the config file:
 
    ```
-   GITHUB_APP_CLIENT_ID=<the App's client ID>
-   GITHUB_APP_INSTALLATION_ID=<the number at the end of the installation's settings URL>
-   GITHUB_APP_KEY=$HOME/.config/agent-sandbox-lab/<the private key>.pem
+   AGENT_SANDBOX_GITHUB_APP_CLIENT_ID=<the App's client ID>
+   AGENT_SANDBOX_GITHUB_APP_INSTALLATION_ID=<the number at the end of the installation's settings URL>
+   AGENT_SANDBOX_GITHUB_APP_KEY=~/.config/agent-sandbox-lab/<the private key>.pem
+   AGENT_SANDBOX_GIT_USER_NAME=<app-slug>[bot]
+   AGENT_SANDBOX_GIT_USER_EMAIL=<bot user ID>+<app-slug>[bot]@users.noreply.github.com
    ```
 
+   The bot user ID is the `id` at `https://api.github.com/users/<app-slug>%5Bbot%5D`.
 5. For pull requests, install `gh` on the host (on Ubuntu, `sudo apt install gh`).
 
 `run-claude.sh` then gives every run a token, which git and `gh` in the sandbox use on their own;
-[run-in-sandbox.sh](run-in-sandbox.sh) (`--github-app`) says how it's refreshed and revoked.
-
-For the agent's commits to show as the App's bot,
-set the identity in each clone it works in, from the host, not inside the sandbox.
-It goes in the clone's `.git/config`, which the sandbox can't write:
-
-```
-cd ~/agent-work/some-repo
-git config user.name '<app-slug>[bot]'
-git config user.email '<bot user ID>+<app-slug>[bot]@users.noreply.github.com'
-```
-
-The bot user ID is the `id` at `https://api.github.com/users/<app-slug>%5Bbot%5D`.
+[run-in-sandbox.sh](run-in-sandbox.sh) (`--github`) says how it's refreshed and revoked.
 
 ## Sandbox settings
 
